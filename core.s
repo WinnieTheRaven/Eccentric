@@ -1,8 +1,8 @@
-	.macro print_message message, len
-	movq $1, %rax	/*sys_write*/
-	movq $1, %rdi	/*standard output*/
-	leaq \message(%rip), %rsi	/*string address*/
-	movq \len, %rdx	/*string length*/
+	.macro print_message msg, len
+	movq $1, %rax	# sys_write
+	movq $1, %rdi	# standard output
+	leaq \msg(%rip), %rsi	# string address
+	movq \len, %rdx	# string length
 	syscall
 	.endm
 
@@ -13,28 +13,28 @@
 	.endm
 	
 	.macro NEXT
-	lodsq /*loads address from rsi at rax and shifts rsi by 8*/
-	jmp *(%rax) /*hops to address stored at address rax points*/
+	lodsq # loads address from rsi at rax and shifts rsi by 8
+	jmp *(%rax) # hops to address stored at address rax points
 	.endm
 
 	.macro atom label, size, parent, precision, type_name
 	.global \label
 	.balign 8
 \label\():
-	.quad \size /*This is the size of the descriptor itself*/
+	.quad \size # This is the size of the descriptor itself
 	.quad \parent
-	.quad \presicion
+	.quad \precision
 	.ascii "\type_name"
 	.balign 8
 	.endm
 
-	.macro amorph label, size, 
+	# .macro amorph label, size,
 
 	.macro product label, size, quotient_type, type_name
 	.global \label
 	.balign 8
 \label\():
-	.quad \size /*This is the size of the descriptor itself*/
+	.quad \size # This is the size of the descriptor itself
 	.quad \quotient_type
 	.ascii "\type_name"
 	.balign 8
@@ -44,7 +44,7 @@
 	.global \label
 	.balign 8
 \label\():
-	.quad \size /*This is the size of the symbol itself*/
+	.quad \size # This is the size of the symbol itself
 	.quad \pointed_type
 	.quad \place
 	.quad \home
@@ -96,6 +96,7 @@ prompt_signal_length =	. - prompt_signal
 	atom hugint, 0x1F, hubit, 0x18, "hugint"
 
 	product string, 0x1f, char, "string"
+	product error, 0x1f, char, "error"
 
 	.equ cons_desc, 0
 	.equ cons_car, 8	
@@ -122,7 +123,7 @@ nop:
 	.balign 8
 
 input_buffer_length:
-	.quad 0x1000000000000
+	.quad 0x1000
 	
 system_size:
 	.balign 8
@@ -132,11 +133,21 @@ system_size:
 
 	.section .bss
 	.lcomm input_buffer, 4096
+	.lcomm used_buffer, 8
 
+	.section .data
+	
+error_0:
+	.quad error
+	.quad 0x8F
+	.ascii "Anon!. It seems that this coalgebra coughed because\n"
+	.ascii "you wrote a non printable character in position\n"
+	.ascii "column: 00000000 and row: 00000000\n"
+	
 	.section .text
 	.globl _start
 _start:
-	cld	/*Just clearing the direction flag*/
+	cld	# Just clearing the direction flag
 	print_message welcome_message, $welcome_message_length
 	print_message prompt_signal, $prompt_signal_length
 	xorq %rax, %rax
@@ -144,4 +155,87 @@ _start:
 	leaq input_buffer(%rip), %rsi
 	movq $input_buffer_length, %rdx
 	syscall
+	# at this point rax holds the length of the string read
+	# So we write that length to the used_buffer variable
+	movq %rax, used_buffer(%rip)
 	exit_syscall
+
+is_printable:
+	# Is this a tab?
+	cmpb $0x09, %rax
+	je 1f
+	# Is this a new line?
+	cmpb $0x0A, %rax
+	je 1f
+	# Is this a below 32 in the ascii table?
+	cmpb $0x20, %rax
+	jb 2f
+	# Is this a above 126 in the ascii table?
+	cmpb $0x7E, %rax
+	ja 2f
+1f:
+	# Return yep
+	movb %rax, $0xff
+	ret
+2f:
+	# Return nop
+	movb %rax, $0x00
+	ret
+	
+normalize:
+	# We set rbx as our nesting level counter for comments
+	xorq %rbx, %rbx
+	# We set rcx as our index for the string to parse
+	xorq %rcx, %rcx
+	# We set rdx as our row counter
+	xorq %rdx, %rdx
+	# We set r8 as our column counter
+	xorq %r8, %r8
+	# We set r9 as our repeated space flag
+	xorq %r9, %r9
+	# We load the address of our input buffer into rsi
+	leaq input_buffer(%rip), %rsi
+	# This is the main loop
+1:
+	# We load the current character into rax to check printability
+	movb (%rsi,%rcx,1), %rax
+	call is_printable
+	cmpb $0x00, %rax
+	je E1
+	# We compare the 2 bytes pointed by rbx to the #= string
+	cmpw (%rsi,%rcx,1), $0x233D
+	je 2f
+	# We compare the 2 bytes pointed by rbx to the =# string
+	cmpw (%rsi,%rcx,1), $0x3D23
+	je 3f
+	# If we don't match we check if we have a semicolon
+	cmpb (%rsi,%rcx,1), $0x3B
+	je 4f
+	# If we don't match we check if we have a new line
+	cmpb (%rsi,%rcx,1), $0x0A
+	je 5f
+	# If we don't match we check if we have a tab
+	cmpb (%rsi,%rcx,1), $0x09
+	je 6f
+	# If we don't match we check if the char is printable
+	cmpb $0x20, (%rsi,%rcx,1)
+	jb 7f
+	# second part of the printable test
+	cmpb $0x7E, (%rsi,%rcx,1)
+	ja 7f
+	# it is a legal normal character
+	jmp 8f
+	# This is the starting nesting branch
+2:
+	# We skip forward 2 characters if there was a match
+	addq %rbx, $0x02
+	# This is the ending nesting branch*/
+3:
+	cmpq %rbx, $0x00
+	# This is the semicolon branch
+4:
+	# We compare the byte pointed by rbx to the ";" character
+	je 4f
+	incq %rbx
+	jne 1b
+E1:	
