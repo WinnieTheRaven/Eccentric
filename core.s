@@ -109,12 +109,21 @@ nil:
 	.quad nil
 	.quad nil
 	.balign 8
-
+	
+yep_symbol:
+	.quad yep
+	.quad 0x14
+	.ascii "yep\n"
 yep:
 	.balign 8
 	.quad bool
 	.byte 0xff
 	.balign 8
+
+nop_symbol:
+	.quad nop
+	.quad 0x14
+	.ascii "nop\n"
 
 nop:
 	.balign 8
@@ -158,84 +167,39 @@ _start:
 	# at this point rax holds the length of the string read
 	# So we write that length to the used_buffer variable
 	movq %rax, used_buffer(%rip)
-	exit_syscall
+	leaq input_buffer(%rip), %rdi
+	movq (%rdi), %rdi
+	call is_printable
+	cmpb $0xFF, %al
+	je 1f
+	jne 2f
+1:	print_message yep_symbol, $0x14
+	jmp 3f
+2:	print_message nop_symbol, $0x14
+3:	exit_syscall
 
 is_printable:
 	# Is this a tab?
-	cmpb $0x09, %rax
-	je 1f
-	# Is this a new line?
-	cmpb $0x0A, %rax
-	je 1f
-	# Is this a below 32 in the ascii table?
-	cmpb $0x20, %rax
-	jb 2f
-	# Is this a above 126 in the ascii table?
-	cmpb $0x7E, %rax
-	ja 2f
-1f:
-	# Return yep
-	movb %rax, $0xff
-	ret
-2f:
-	# Return nop
-	movb %rax, $0x00
-	ret
-	
-normalize:
-	# We set rbx as our nesting level counter for comments
-	xorq %rbx, %rbx
-	# We set rcx as our index for the string to parse
-	xorq %rcx, %rcx
-	# We set rdx as our row counter
-	xorq %rdx, %rdx
-	# We set r8 as our column counter
-	xorq %r8, %r8
-	# We set r9 as our repeated space flag
-	xorq %r9, %r9
-	# We load the address of our input buffer into rsi
-	leaq input_buffer(%rip), %rsi
-	# This is the main loop
-1:
-	# We load the current character into rax to check printability
-	movb (%rsi,%rcx,1), %rax
-	call is_printable
-	cmpb $0x00, %rax
-	je E1
-	# We compare the 2 bytes pointed by rbx to the #= string
-	cmpw (%rsi,%rcx,1), $0x233D
-	je 2f
-	# We compare the 2 bytes pointed by rbx to the =# string
-	cmpw (%rsi,%rcx,1), $0x3D23
+	cmpb $0x09, %dil
 	je 3f
-	# If we don't match we check if we have a semicolon
-	cmpb (%rsi,%rcx,1), $0x3B
-	je 4f
-	# If we don't match we check if we have a new line
-	cmpb (%rsi,%rcx,1), $0x0A
-	je 5f
-	# If we don't match we check if we have a tab
-	cmpb (%rsi,%rcx,1), $0x09
-	je 6f
-	# If we don't match we check if the char is printable
-	cmpb $0x20, (%rsi,%rcx,1)
-	jb 7f
-	# second part of the printable test
-	cmpb $0x7E, (%rsi,%rcx,1)
-	ja 7f
-	# it is a legal normal character
-	jmp 8f
-	# This is the starting nesting branch
+	# Is this a new line?
+	cmpb $0x0A, %dil
+	je 3f
+	# Is %dil above 32 in the ascii table?
+	cmpb $0x20, %dil
+	jae 1f
+	jb 2f
+1:
+	# Is %rdi above 126 in the ascii table?
+	cmpb $0x7E, %dil
+	jbe 3f
+	ja 2f
 2:
-	# We skip forward 2 characters if there was a match
-	addq %rbx, $0x02
-	# This is the ending nesting branch*/
+	# Return nop
+	xorq %rax, %rax
+	ret
 3:
-	cmpq %rbx, $0x00
-	# This is the semicolon branch
-4:
-	# We compare the byte pointed by rbx to the ";" character
-	je 4f
-	incq %rbx
-	jne 1b
-E1:	
+	# Return yep
+	xorq %rax, %rax
+	notq %rax
+	ret
