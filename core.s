@@ -180,18 +180,18 @@ _start:
 
 is_printable:
 	# Is this a tab?
-	cmpb $0x09, %dil
+	cmpb $0x09, (%rdi)
 	je 3f
 	# Is this a new line?
-	cmpb $0x0A, %dil
+	cmpb $0x0A, (%rdi)
 	je 3f
-	# Is %dil above 32 in the ascii table?
-	cmpb $0x20, %dil
+	# Is (%rdi) above 32 in the ascii table?
+	cmpb $0x20, (%rdi)
 	jae 1f
 	jb 2f
 1:
-	# Is %rdi above 126 in the ascii table?
-	cmpb $0x7E, %dil
+	# Is (%rdi) above 126 in the ascii table?
+	cmpb $0x7E, (%rdi)
 	jbe 3f
 	ja 2f
 2:
@@ -202,4 +202,11 @@ is_printable:
 	# Return yep
 	xorq %rax, %rax
 	notq %rax
+	ret
+	
+flat_string:
+	pushq %rbp
+	movq %rsp, %rbp
+	movq %rbp, %rsp
+	popq %rbp
 	ret
