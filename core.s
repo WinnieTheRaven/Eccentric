@@ -6,6 +6,17 @@
 	syscall
 	.endm
 
+	.macro print_error symbol
+	movq $1, %rax	# sys_write
+	movq $1, %rdi	# standard output
+	leaq \symbol(%rip), %rsi	# Error address
+	addq $0x08, %rsi	# Finding the size of the symbol
+	movq (%rsi), %rdx	# Passing the size of the symbol
+	subq $0x10, %rdx	# Substracting length of metadata
+	addq $0x08, %rsi	# passing address of error string
+	syscall
+	.endm
+
 	.macro exit_syscall
 	movq $60, %rax
 	xorq %rdi, %rdi
@@ -148,10 +159,10 @@ system_size:
 	
 error_0:
 	.quad error
-	.quad 0x8F
-	.ascii "Anon!. It seems that this coalgebra coughed because\n"
-	.ascii "you wrote a non printable character in position\n"
-	.ascii "column: 00000000 and row: 00000000\n"
+	.quad 0x83
+	.ascii "ERROR: Anon!. It seems that this coalgebra coughed\n"
+	.ascii "because you wrote a non printable character in the\n"
+	.ascii "input buffer\n"
 	
 	.section .text
 	.globl _start
@@ -159,24 +170,28 @@ _start:
 	cld	# Just clearing the direction flag
 	print_message welcome_message, $welcome_message_length
 	print_message prompt_signal, $prompt_signal_length
+	call ingest
+	leaq input_buffer(%rip), %rdi
+	call flat_string
+	print_message input_buffer, $used_buffer
+	exit_syscall
+
+ingest:
+1:	
 	xorq %rax, %rax
 	xorq %rdi, %rdi
 	leaq input_buffer(%rip), %rsi
 	movq $input_buffer_length, %rdx
 	syscall
+	# It turns out that when pressing intro you read a line feed
+	cmpq $0x01, %rax
+	je 1b
+	jne 2f
 	# at this point rax holds the length of the string read
 	# So we write that length to the used_buffer variable
+2:	
 	movq %rax, used_buffer(%rip)
-	leaq input_buffer(%rip), %rdi
-	movq (%rdi), %rdi
-	call is_printable
-	cmpb $0xFF, %al
-	je 1f
-	jne 2f
-1:	print_message yep_symbol, $0x14
-	jmp 3f
-2:	print_message nop_symbol, $0x14
-3:	exit_syscall
+	ret
 
 is_printable:
 	# Is this a tab?
@@ -203,10 +218,62 @@ is_printable:
 	xorq %rax, %rax
 	notq %rax
 	ret
-	
+
 flat_string:
 	pushq %rbp
 	movq %rsp, %rbp
+	# placing a bookkeeper in our stack
+	subq $0x01, %rsp
+	movb $0x00, (%rsp)
+	# Setting our spacing counter to zero
+	xorq %rcx, %rcx
+	# Setting our string index to zero
+	xorq %rdx, %rdx
+	movq $used_buffer, %r8
+1:	
+	call is_printable
+	cmpb $0xFF, %al
+	je 3f
+	jne 2f
+2:
+	print_error error_0
+	exit_syscall
+3:	
+	cmpb $0x09, (%rdi)
+	je 4f
+	cmpb $0x0A, (%rdi)
+	Je 4f
+	cmpb $0x20, (%rdi)
+	je 4f
+	jne 7f
+4:
+	cmpq $0x00, %rcx
+	je 5f
+	ja 6f
+5:
+	subq $0x01, %rsp
+	movb $0x20, (%rsp)
+	incq %rcx
+	jmp 8f
+6:
+	incq %rcx
+	decq used_buffer(%rip)
+	jmp 8f
+7:
+	movq (%rdi), %r9
+	subq $0x01, %rsp
+	movb %r9b, (%rsp)
+	jmp 8f
+8:	
+	incq %rdi
+	cmpq %rdx, %r8
+	jb 1b	
+	leaq input_buffer(%rip), %rsi
+9:
+	popq (%rsi)
+	incq %rsi
+	cmpb $0x00, -1(%rsi)
+	jne 9b
 	movq %rbp, %rsp
 	popq %rbp
 	ret
