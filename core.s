@@ -152,8 +152,10 @@ system_size:
 	.balign
 
 	.section .bss
-	.lcomm input_buffer, 4096
-	.lcomm used_buffer, 8
+	.balign 8
+input_buffer:	.zero 0x1000
+	.balign 8
+used_buffer:	.zero 0x08
 
 	.section .data
 	
@@ -173,7 +175,7 @@ _start:
 	call ingest
 	leaq input_buffer(%rip), %rdi
 	call flat_string
-	print_message input_buffer, $used_buffer
+	print_message input_buffer, used_buffer
 	exit_syscall
 
 ingest:
@@ -185,11 +187,9 @@ ingest:
 	syscall
 	# It turns out that when pressing intro you read a line feed
 	cmpq $0x01, %rax
-	je 1b
-	jne 2f
+	jbe 1b
 	# at this point rax holds the length of the string read
 	# So we write that length to the used_buffer variable
-2:	
 	movq %rax, used_buffer(%rip)
 	ret
 
@@ -220,16 +220,14 @@ is_printable:
 	ret
 
 flat_string:
-	pushq %rbp
-	movq %rsp, %rbp
-	# placing a bookkeeper in our stack
-	subq $0x01, %rsp
-	movb $0x00, (%rsp)
 	# Setting our spacing counter to zero
 	xorq %rcx, %rcx
-	# Setting our string index to zero
-	xorq %rdx, %rdx
-	movq $used_buffer, %r8
+	# Setting an effective character index
+	movq %rdi, %r9
+	# Settint the length of the string
+	movq used_buffer(%rip), %r8
+	# Setting the end of the string address
+	movq (%rdi,%r8,1), %rdx
 1:	
 	call is_printable
 	cmpb $0xFF, %al
@@ -242,7 +240,7 @@ flat_string:
 	cmpb $0x09, (%rdi)
 	je 4f
 	cmpb $0x0A, (%rdi)
-	Je 4f
+	je 4f
 	cmpb $0x20, (%rdi)
 	je 4f
 	jne 7f
@@ -251,29 +249,26 @@ flat_string:
 	je 5f
 	ja 6f
 5:
-	subq $0x01, %rsp
-	movb $0x20, (%rsp)
+	movb $0x20, (%r9)
 	incq %rcx
-	jmp 8f
+	incq %r9
+	incq %rdi
+	cmpq %rdi, %rdx
+	jb 1b
+	ret
 6:
 	incq %rcx
 	decq used_buffer(%rip)
-	jmp 8f
-7:
-	movq (%rdi), %r9
-	subq $0x01, %rsp
-	movb %r9b, (%rsp)
-	jmp 8f
-8:	
 	incq %rdi
-	cmpq %rdx, %r8
-	jb 1b	
-	leaq input_buffer(%rip), %rsi
-9:
-	popq (%rsi)
-	incq %rsi
-	cmpb $0x00, -1(%rsi)
-	jne 9b
-	movq %rbp, %rsp
-	popq %rbp
+	cmpq %rdi, %rdx
+	jb 1b
+	ret
+7:
+	movb (%rdi), %r10b
+	movb %r10b, (%r9)
+	xorq %rcx, %rcx
+	incq %r9
+	incq %rdi
+	cmpq %rdi, %rdx
+	ja 1b
 	ret
