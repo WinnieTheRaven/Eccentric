@@ -224,10 +224,11 @@ flat_string:
 	xorq %rcx, %rcx
 	# Setting an effective character index
 	movq %rdi, %r9
-	# Settint the length of the string
+	# Setting the length of the string
 	movq used_buffer(%rip), %r8
 	# Setting the end of the string address
-	movq (%rdi,%r8,1), %rdx
+	movq %rdi, %rdx
+	addq %r8, %rdx
 1:	
 	call is_printable
 	cmpb $0xFF, %al
@@ -254,14 +255,14 @@ flat_string:
 	incq %r9
 	incq %rdi
 	cmpq %rdi, %rdx
-	jb 1b
+	ja 1b
 	ret
 6:
 	incq %rcx
 	decq used_buffer(%rip)
 	incq %rdi
 	cmpq %rdi, %rdx
-	jb 1b
+	ja 1b
 	ret
 7:
 	movb (%rdi), %r10b
