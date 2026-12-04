@@ -112,7 +112,7 @@ prompt_signal_length =	. - prompt_signal
 	.equ cons_desc, 0
 	.equ cons_car, 8	
 	.equ cons_cdr, 16
-	.equ cons_cdr, 24
+	.equ cons_end, 24
 
 nil:
 	.balign 8
@@ -149,7 +149,7 @@ system_size:
 	.balign 8
 	.quad binat
 	.quad 0xffffffffffffffff
-	.balign
+	.balign 8
 
 	.section .bss
 	.balign 8
@@ -183,7 +183,7 @@ ingest:
 	xorq %rax, %rax
 	xorq %rdi, %rdi
 	leaq input_buffer(%rip), %rsi
-	movq $input_buffer_length, %rdx
+	movq input_buffer_length(%rip), %rdx
 	syscall
 	# It turns out that when pressing intro you read a line feed
 	cmpq $0x01, %rax
