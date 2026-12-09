@@ -262,6 +262,7 @@ flat_string:
 	incq %rdi
 	cmpq %rdi, %rdx
 	jae 1b
+	# Checking for trailing spaces UwUr
 	cmpq $0x20, (%r9)
 	je 10f
 	ret
@@ -271,6 +272,7 @@ flat_string:
 	incq %rdi
 	cmpq %rdi, %rdx
 	jae 1b
+	# Checking for trailing spaces UwUr
 	cmpq $0x20, (%r9)
 	je 10f
 	ret
@@ -294,6 +296,7 @@ flat_string:
 	incq %rdi
 	cmpq %rdi, %rdx
 	jae 1b
+	# Checking for trailing spaces UwUr
 	cmpq $0x20, (%r9)
 	je 10f
 	ret
