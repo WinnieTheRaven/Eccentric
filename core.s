@@ -188,9 +188,11 @@ ingest:
 	# It turns out that when pressing intro you read a line feed
 	cmpq $0x01, %rax
 	jbe 1b
-	# at this point rax holds the length of the string read
+	# At this point rax holds the length of the string read
 	# So we write that length to the used_buffer variable
 	movq %rax, used_buffer(%rip)
+	# We ignore the line feed character
+	decq used_buffer(%rip)
 	ret
 
 is_printable:
@@ -229,6 +231,8 @@ flat_string:
 	# Setting the end of the string address
 	movq %rdi, %rdx
 	addq %r8, %rdx
+	# Setting a flag to check if there are leading space chars
+	xorq %r8, %r8
 1:	
 	call is_printable
 	cmpb $0xFF, %al
@@ -246,6 +250,8 @@ flat_string:
 	je 4f
 	jne 7f
 4:
+	cmpq $0x00, %r8
+	je 6f
 	cmpq $0x00, %rcx
 	je 5f
 	ja 6f
@@ -255,21 +261,42 @@ flat_string:
 	incq %r9
 	incq %rdi
 	cmpq %rdi, %rdx
-	ja 1b
+	jae 1b
+	cmpq $0x20, (%r9)
+	je 10f
 	ret
 6:
 	incq %rcx
 	decq used_buffer(%rip)
 	incq %rdi
 	cmpq %rdi, %rdx
-	ja 1b
+	jae 1b
+	cmpq $0x20, (%r9)
+	je 10f
 	ret
 7:
+	cmpq $0x00, %r8
+	jne 8f
+	incq %r8
+8:
 	movb (%rdi), %r10b
 	movb %r10b, (%r9)
+	# Casing normalization
+	cmpb $0x5A, (%r9)
+	ja 9f
+	cmpb $0x41, (%r9)
+	jb 9f
+	addb $0x20, (%r9)
+	
+9:
 	xorq %rcx, %rcx
 	incq %r9
 	incq %rdi
 	cmpq %rdi, %rdx
-	ja 1b
+	jae 1b
+	cmpq $0x20, (%r9)
+	je 10f
+	ret
+10:
+	decq used_buffer(%rip)
 	ret
