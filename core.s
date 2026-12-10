@@ -160,7 +160,7 @@ error_0:
 
 error_1:
 	.quad error
-	.quad
+	.quad 0x8A
 	.ascii "READ ERROR: Anon!: It seems that this coalgebra coughed\n"
 	.ascii "because you tried to close a multi-line comment before\n"
 	.ascii "opening it\n"
@@ -334,5 +334,8 @@ flat_string:
 	je 4b
 	jne 12b
 14:	
+	print_error error_1
+	exit_syscall
+15:	
 	print_error error_1
 	exit_syscall
