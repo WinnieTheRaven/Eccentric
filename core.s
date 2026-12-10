@@ -2,7 +2,7 @@
 	movq $1, %rax	# sys_write
 	movq $1, %rdi	# standard output
 	leaq \msg(%rip), %rsi	# string address
-	movq \len, %rdx	# string length
+	movq \len(%rip), %rdx	# string length
 	syscall
 	.endm
 
@@ -75,11 +75,11 @@ welcome_message:
 	.ascii "\nEccentric\n       	__\n      ¨¨)°\\\n     ./~~\\"
 	.ascii "\\~~\\.\n     _///||\\\\\\_\n    //¨¨/¨/¨¨¨\\\\\n    "
 	.ascii "---(`(`----- ::WVJ\nHacking with me, anon?.\n\n\n\n"
-welcome_message_length =	. - welcome_message
+welcome_message_length:	.quad welcome_message_length - welcome_message
 
 prompt_signal:
 	.ascii "UwUr->"
-prompt_signal_length =	. - prompt_signal
+prompt_signal_length:	.quad  prompt_signal_length - prompt_signal
 	
 	atom tibit, 0x1E, libit, 0x09, "tibit"
 	atom libit, 0x1E, cobit, 0x0A, "libit"
@@ -151,6 +151,20 @@ system_size:
 	.quad 0xffffffffffffffff
 	.balign 8
 
+error_0:
+	.quad error
+	.quad 0x88
+	.ascii "READ ERROR: Anon!. It seems that this coalgebra coughed\n"
+	.ascii "because you wrote a non printable character in the\n"
+	.ascii "input buffer\n"
+
+error_1:
+	.quad error
+	.quad
+	.ascii "READ ERROR: Anon!: It seems that this coalgebra coughed\n"
+	.ascii "because you tried to close a multi-line comment before\n"
+	.ascii "opening it\n"
+
 	.section .bss
 	.balign 8
 input_buffer:	.zero 0x1000
@@ -159,19 +173,12 @@ used_buffer:	.zero 0x08
 
 	.section .data
 	
-error_0:
-	.quad error
-	.quad 0x83
-	.ascii "ERROR: Anon!. It seems that this coalgebra coughed\n"
-	.ascii "because you wrote a non printable character in the\n"
-	.ascii "input buffer\n"
-	
 	.section .text
 	.globl _start
 _start:
 	cld	# Just clearing the direction flag
-	print_message welcome_message, $welcome_message_length
-	print_message prompt_signal, $prompt_signal_length
+	print_message welcome_message, welcome_message_length
+	print_message prompt_signal, prompt_signal_length
 	call ingest
 	leaq input_buffer(%rip), %rdi
 	call flat_string
@@ -233,6 +240,8 @@ flat_string:
 	addq %r8, %rdx
 	# Setting a flag to check if there are leading space chars
 	xorq %r8, %r8
+	# Setting a counter to check nestedness for multiline comments
+	xorq %r11, %r11
 1:	
 	call is_printable
 	cmpb $0xFF, %al
@@ -241,7 +250,16 @@ flat_string:
 2:
 	print_error error_0
 	exit_syscall
-3:	
+3:
+	# Eat semicolon comments
+	cmpb $0x3B, (%rdi)
+	je 12f
+	# Did we finished a  multiline comment before starting?
+	cmpw $0x3D23, (%rdi)
+	je 14f
+	# Eat multiline comments
+	cmpw $0x233D, (%rdi)
+	je 15f
 	cmpb $0x09, (%rdi)
 	je 4f
 	cmpb $0x0A, (%rdi)
@@ -261,21 +279,20 @@ flat_string:
 	incq %r9
 	incq %rdi
 	cmpq %rdi, %rdx
-	jae 1b
+	ja 1b
 	# Checking for trailing spaces UwUr
-	cmpq $0x20, (%r9)
+	cmpb $0x20, -1(%r9)
 	je 10f
-	ret
+	jmp 11f
 6:
 	incq %rcx
-	decq used_buffer(%rip)
 	incq %rdi
 	cmpq %rdi, %rdx
-	jae 1b
+	ja 1b
 	# Checking for trailing spaces UwUr
-	cmpq $0x20, (%r9)
+	cmpb $0x20, -1(%r9)
 	je 10f
-	ret
+	jmp 11f
 7:
 	cmpq $0x00, %r8
 	jne 8f
@@ -295,11 +312,27 @@ flat_string:
 	incq %r9
 	incq %rdi
 	cmpq %rdi, %rdx
-	jae 1b
+	ja 1b
 	# Checking for trailing spaces UwUr
-	cmpq $0x20, (%r9)
+	cmpb $0x20, -1(%r9)
 	je 10f
-	ret
+	jmp 11f
 10:
-	decq used_buffer(%rip)
+	decq %r9
+11:
+	movq %rdx, %r8
+	subq %r9, %r8
+	subq %r8, used_buffer(%rip)
 	ret
+12:
+	incq %rdi
+	cmpq %rdi, %rdx
+	ja 13f
+	jbe 11b
+13:	
+	cmpq $0x0A, (%rdi)
+	je 4b
+	jne 12b
+14:	
+	print_error error_1
+	exit_syscall
