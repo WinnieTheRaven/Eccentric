@@ -6,6 +6,15 @@
 	syscall
 	.endm
 
+	.macro print_register reg
+	movq $1, %rax	# sys_write
+	movq $1, %rdi	# standard output
+	movq \reg, reg_to_print(%rip)	# saving reg value
+	leaq reg_to_print(%rip), %rsi	# string address
+	movq $0x08, %rdx	# string length
+	syscall
+	.endm
+
 	.macro print_error symbol
 	movq $1, %rax	# sys_write
 	movq $1, %rdi	# standard output
@@ -153,23 +162,32 @@ system_size:
 
 error_0:
 	.quad error
-	.quad 0x88
+	.quad 0x89
 	.ascii "READ ERROR: Anon!. It seems that this coalgebra coughed\n"
 	.ascii "because you wrote a non printable character in the\n"
-	.ascii "input buffer\n"
+	.ascii "input buffer.\n"
 
 error_1:
 	.quad error
-	.quad 0x8A
-	.ascii "READ ERROR: Anon!: It seems that this coalgebra coughed\n"
-	.ascii "because you tried to close a multi-line comment before\n"
-	.ascii "opening it\n"
+	.quad 0xAE
+	.ascii "READ ERROR!: Anon!: It seems that this coalgebra coughed\n"
+	.ascii "because you used more close multi-line nested comment\n"
+	.ascii "tokens that the open tokens that were present.\n"
+
+error_2:
+	.quad error
+	.quad 0xAE
+	.ascii "READ ERROR!: Anon!: It seems that this coalgebra coughed\n"
+	.ascii "because you used more open multi-line nested comment\n"
+	.ascii "tokens that the close tokens that were present.\n"
 
 	.section .bss
 	.balign 8
 input_buffer:	.zero 0x1000
 	.balign 8
 used_buffer:	.zero 0x08
+	.balign 8
+reg_to_print:	.zero 0x08
 
 	.section .data
 	
@@ -183,6 +201,7 @@ _start:
 	leaq input_buffer(%rip), %rdi
 	call flat_string
 	print_message input_buffer, used_buffer
+	print_register %r11
 	exit_syscall
 
 ingest:
@@ -254,10 +273,10 @@ flat_string:
 	# Eat semicolon comments
 	cmpb $0x3B, (%rdi)
 	je 12f
-	# Did we finished a  multiline comment before starting?
+	# Closing multi-line comments?
 	cmpw $0x3D23, (%rdi)
 	je 14f
-	# Eat multiline comments
+	# Opening multi-line comments?
 	cmpw $0x233D, (%rdi)
 	je 15f
 	cmpb $0x09, (%rdi)
@@ -320,6 +339,9 @@ flat_string:
 10:
 	decq %r9
 11:
+	cmpq $0x00, %r11
+	jg 16f
+	jl 17f
 	movq %rdx, %r8
 	subq %r9, %r8
 	subq %r8, used_buffer(%rip)
@@ -333,9 +355,44 @@ flat_string:
 	cmpq $0x0A, (%rdi)
 	je 4b
 	jne 12b
-14:	
+14:
+	cmpq $0x00, %r11
+	jg 16f
+	decq %r11
+	addq $0x02, %rdi
+	cmpq %rdi, %rdx
+	ja 18f
+	jbe 11b
+16:	
 	print_error error_1
 	exit_syscall
 15:	
-	print_error error_1
+	incq %r11
+	addq $0x02, %rdi
+	cmpq %rdi, %rdx
+	ja 18f
+	cmpq $0x00, %r11
+	jg 16b
+	je 11b
+	jl 17f
+17:
+	print_error error_2
 	exit_syscall
+18:
+	call is_printable
+	cmpb $0xFF, %al
+	je 19f
+	jne 2b
+	cmpq $0x00, %r11
+	je 3b
+19:
+	# Closing multi-line comments?
+	cmpw $0x3D23, (%rdi)
+	je 14b
+	# Opening multi-line comments?
+	cmpw $0x233D, (%rdi)
+	je 15b
+	incq %rdi
+	cmpq %rdi, %rdx
+	ja 18b
+	jbe 11b
