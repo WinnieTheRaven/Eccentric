@@ -201,7 +201,6 @@ _start:
 	leaq input_buffer(%rip), %rdi
 	call flat_string
 	print_message input_buffer, used_buffer
-	print_register %r11
 	exit_syscall
 
 ingest:
@@ -383,9 +382,9 @@ flat_string:
 	cmpb $0xFF, %al
 	je 19f
 	jne 2b
+19:
 	cmpq $0x00, %r11
 	je 3b
-19:
 	# Closing multi-line comments?
 	cmpw $0x3D23, (%rdi)
 	je 14b
