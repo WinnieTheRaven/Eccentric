@@ -7,11 +7,11 @@
 	.endm
 
 	.macro print_register reg
+	movq \reg, reg_to_print(%rip)	# saving reg value
 	movq $1, %rax	# sys_write
 	movq $1, %rdi	# standard output
-	movq \reg, reg_to_print(%rip)	# saving reg value
 	leaq reg_to_print(%rip), %rsi	# string address
-	movq $0x08, %rdx	# string length
+	movq $0x10, %rdx	# string length
 	syscall
 	.endm
 
@@ -187,7 +187,7 @@ input_buffer:	.zero 0x1000
 	.balign 8
 used_buffer:	.zero 0x08
 	.balign 8
-reg_to_print:	.zero 0x08
+reg_to_print:	.zero 0x10
 
 	.section .data
 	
@@ -201,6 +201,9 @@ _start:
 	leaq input_buffer(%rip), %rdi
 	call flat_string
 	print_message input_buffer, used_buffer
+	call flattener_end
+	subq %r12, %r13
+	print_register %r13
 	exit_syscall
 
 ingest:
@@ -247,6 +250,7 @@ is_printable:
 	ret
 
 flat_string:
+	leaq .(%rip), %r12
 	# Setting our spacing counter to zero
 	xorq %rcx, %rcx
 	# Setting an effective character index
@@ -351,7 +355,7 @@ flat_string:
 	ja 13f
 	jbe 11b
 13:	
-	cmpq $0x0A, (%rdi)
+	cmpb $0x0A, (%rdi)
 	je 4b
 	jne 12b
 14:
@@ -395,3 +399,7 @@ flat_string:
 	cmpq %rdi, %rdx
 	ja 18b
 	jbe 11b
+flattener_end:
+	leaq .(%rip), %r13
+	ret
+binat_to_hex:
