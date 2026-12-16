@@ -29,6 +29,7 @@
 	.macro exit_syscall
 	movq $60, %rax
 	xorq %rdi, %rdi
+
 	syscall
 	.endm
 	
@@ -250,7 +251,6 @@ is_printable:
 	ret
 
 flat_string:
-	leaq .(%rip), %r12
 	# Setting our spacing counter to zero
 	xorq %rcx, %rcx
 	# Setting an effective character index
@@ -399,7 +399,14 @@ flat_string:
 	cmpq %rdi, %rdx
 	ja 18b
 	jbe 11b
-flattener_end:
-	leaq .(%rip), %r13
-	ret
-binat_to_hex:
+	
+syntactic_analysis:
+	# Setting our parenthesis counter up
+	xorq %rcx, %rcx
+	# quasi quotation flag
+	xorq %rcx, %rcx
+	# Setting the length of the string
+	movq used_buffer(%rip), %r8
+	# Setting the end of the string address
+	movq %rdi, %rdx
+	addq %r8, %rdx
