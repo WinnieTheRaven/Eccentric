@@ -29,7 +29,6 @@
 	.macro exit_syscall
 	movq $60, %rax
 	xorq %rdi, %rdi
-
 	syscall
 	.endm
 	
