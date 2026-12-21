@@ -1,4 +1,4 @@
-	.macro print_message msg, len
+o	.macro print_message msg, len
 	movq $1, %rax	# sys_write
 	movq $1, %rdi	# standard output
 	leaq \msg(%rip), %rsi	# string address
@@ -249,6 +249,55 @@ is_printable:
 	notq %rax
 	ret
 
+eat_semicolon_comments:
+	# Setting an effective character index
+	movq %rdi, %r9
+	# Setting the length of the string
+	movq used_buffer(%rip), %r8
+	# Setting the end of the string address
+	movq %rdi, %rdx
+	addq %r8, %rdx
+1:	
+	call is_printable
+	cmpb $0xFF, %al
+	je 3f
+	jne 2f
+2:
+	print_error error_0
+	exit_syscall
+3:
+	# Eat semicolon comments
+	cmpb $0x3B, (%rdi)
+	je 12f
+	jne 7f
+12:
+	incq %rdi
+	cmpq %rdi, %rdx
+	ja 13f
+	jbe 11f
+13:	
+	cmpb $0x0A, (%rdi)
+	je 4f
+	jne 12b
+4:
+	incq %rdi
+	cmpq %rdi, %rdx
+	ja 1b
+	jbe 11f
+7:
+	movb (%rdi), %r10b
+	movb %r10b, (%r9)
+	incq %r9
+	incq %rdi
+	cmpq %rdi, %rdx
+	ja 1b
+	jmp 11f
+11:
+	movq %rdx, %r8
+	subq %r9, %r8
+	subq %r8, used_buffer(%rip)
+	ret
+
 flat_string:
 	# Setting our spacing counter to zero
 	xorq %rcx, %rcx
@@ -281,6 +330,9 @@ flat_string:
 	# Opening multi-line comments?
 	cmpw $0x233D, (%rdi)
 	je 15f
+	# Are we dealing with an open parenthesis?
+	cmpb $0x28
+	je 20f
 	cmpb $0x09, (%rdi)
 	je 4f
 	cmpb $0x0A, (%rdi)
@@ -398,6 +450,17 @@ flat_string:
 	cmpq %rdi, %rdx
 	ja 18b
 	jbe 11b
+20:
+	cmpb $0x09, 1(%rdi)
+	je 21f
+	cmpb $0x0A, 1(%rdi)
+	je 21f
+	cmpb $0x20, 1(%rdi)
+	je 21f
+	jne 7b
+21:
+	movw $0x, (%r9)
+	
 	
 syntactic_analysis:
 	# Setting our parenthesis counter up
