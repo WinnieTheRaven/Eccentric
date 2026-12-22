@@ -488,10 +488,10 @@ eat_space_next_to_paren:
 	addq %r8, %rdx
 1:
 	# Did we found a space after to an open paren?
-	cmpw $0x2820, (%rdi)
+	cmpw $0x2028, (%rdi)
 	je 2f
 	# Did we found a space before to a close paren?
-	cmpw $0x2029, (%rdi)
+	cmpw $0x2920, (%rdi)
 	je 3f
 	jne 6f
 2:
@@ -513,9 +513,12 @@ eat_space_next_to_paren:
 	ja 1b
 	jbe 7f
 6:
+	# Use %r10 as a helper to move from (%rdi) to (%r9)
 	movb (%rdi), %r10b
 	movb %r10b, (%r9)
+	# Increment the cursor
 	incq %rdi
+	# Increment the effective index UwUr
 	incq %r9
 	jmp 5b
 7:
@@ -542,16 +545,3 @@ flat_string:
 	movq %rsi, %rdi
 	call eat_space_next_to_paren
 	ret
-	
-/*
-syntactic_analysis:
-	# Setting our parenthesis counter up
-	xorq %rcx, %rcx
-	# quasi quotation flag
-	xorq %rcx, %rcx
-	# Setting the length of the string
-	movq used_buffer(%rip), %r8
-	# Setting the end of the string address
-	movq %rdi, %rdx
-	addq %r8, %rdx
-*/
