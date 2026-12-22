@@ -170,16 +170,22 @@ error_0:
 error_1:
 	.quad error
 	.quad 0xAE
-	.ascii "READ ERROR!: Anon!: It seems that this coalgebra coughed\n"
+	.ascii "READ ERROR!: Anon!. It seems that this coalgebra coughed\n"
 	.ascii "because you used more close multi-line nested comment\n"
 	.ascii "tokens that the open tokens that were present.\n"
 
 error_2:
 	.quad error
 	.quad 0xAE
-	.ascii "READ ERROR!: Anon!: It seems that this coalgebra coughed\n"
+	.ascii "READ ERROR!: Anon!. It seems that this coalgebra coughed\n"
 	.ascii "because you used more open multi-line nested comment\n"
 	.ascii "tokens that the close tokens that were present.\n"
+
+error_3:
+	.quad error
+	.quad
+	.ascii "READ ERROR!: Anon!. It seems that the source is\n"
+	.ascii "equivalent to an empty string\n"
 
 	.section .bss
 	.balign 8
@@ -199,7 +205,7 @@ _start:
 	print_message prompt_signal, prompt_signal_length
 	call ingest
 	leaq input_buffer(%rip), %rdi
-	call eat_semicolon_comments
+	call flat_string
 	print_message input_buffer, used_buffer
 	exit_syscall
 
@@ -267,7 +273,7 @@ eat_semicolon_comments:
 	cmpb $0x3B, (%rdi)
 	je 4f
 	# Characters not in a semicolon comment
-	jne 7f
+	jne 6f
 4:
 	# We found a semicolon
 	# We advance the scanning index a position
@@ -286,26 +292,17 @@ eat_semicolon_comments:
 	# If it's printable. Is it a line feed?
 	cmpb $0x0A, (%rdi)
 	# We found the line feed!
-	je 6f
+	je 7f
 	# We didn't found the line feed so we keep searching
 	jne 4b
 6:
-	# The end of the semicolon comment was found
-	# We advance the scanning index a position
-	incq %rdi
-	# We compare the scanning index to the last position
-	cmpq %rdi, %rdx
-	# We are not at the last position. So full turn back
-	ja 1b
-	# We are at the last position
-	jbe 8f
-7:
 	# We have a normal character outside a semicolon comment.
 	# So we use %r10 as scratch to copy into the effective
 	# index %r9
 	movb (%rdi), %r10b
 	movb %r10b, (%r9)
 	incq %r9
+7:	
 	# We advance the scanning index a position
 	incq %rdi
 	# We compare the scanning index to the last position
@@ -334,70 +331,83 @@ eat_multiline_comments:
 	movq %rdi, %rdx
 	addq %r8, %rdx
 	# Setting a nestedness counter for multiline comments
-	xorq %r8, %r8
-3:
+	xorq %rcx, %rcx
+1:
 	# Closing multi-line comments?
 	cmpw $0x3D23, (%rdi)
-	je 14f
+	je 2f
 	# Opening multi-line comments?
 	cmpw $0x233D, (%rdi)
-	je 15f
-	jne 7f
-7:
-	movb (%rdi), %r10b
-	movb %r10b, (%r9)
-	incq %r9
-	incq %rdi
-	cmpq %rdi, %rdx
-	ja 1b
-	jbe 11f
-11:
-	cmpq $0x00, %r8
-	jg 16f
-	jl 17f
-	movq %rdx, %r8
-	subq %r9, %r8
-	subq %r8, used_buffer(%rip)
-	ret
-14:
-	cmpq $0x00, %r8
-	jg 16f
-	decq %r8
-	addq $0x02, %rdi
-	cmpq %rdi, %rdx
-	ja 18f
-	jbe 11b
-16:	
+	je 3f
+	# Regular character outside a multiline comment
+	jne 8f
+2:
+	# We decrease our nestedness indicator
+	decq %rcx
+	jmp 6f
+3:
+	# We increase our nestedness indicator
+	incq %rcx
+	jmp 6f
+4:	
 	print_error error_1
 	exit_syscall
-15:	
-	incq %r8
-	addq $0x02, %rdi
-	cmpq %rdi, %rdx
-	ja 18f
-	cmpq $0x00, %r8
-	jg 16b
-	je 11b
-	jl 17f
-17:
+5:
 	print_error error_2
 	exit_syscall
-18:
-	cmpq $0x00, %r8
-	je 3b
+6:
+	# We advance our cursor 2 positions
+	addq $0x02, %rdi
+	# We check if we finished the string
+	cmpq %rdi, %rdx
+	jbe 9f
+	# If not we check the nestedness balance
+	cmpq $0x00, %rcx
+	jl 7f
+	jg 4b
+7:
+	# We check the nestedness balance
+	cmpq $0x00, %rcx
+	je 1b
 	# Closing multi-line comments?
 	cmpw $0x3D23, (%rdi)
-	je 14b
+	je 2b
 	# Opening multi-line comments?
 	cmpw $0x233D, (%rdi)
-	je 15b
+	je 3b
+	# We advance the cursor a position
 	incq %rdi
+	# We check if we finished the string
 	cmpq %rdi, %rdx
-	ja 18b
-	jbe 11b
-	
-/*
-flat_string:
+	ja 7b
+	jbe 9f
+8:
+	# We use %r10 as a scratch register to move transcribe between
+	# indices
+	movb (%rdi), %r10b
+	movb %r10b, (%r9)
+	# We advance the effective index
+	incq %r9
+	# We advance the cursor
+	incq %rdi
+	# We check if we arrived to the end of the string
+	cmpq %rdi, %rdx
+	ja 1b
+	jbe 9f
+9:
+	# We check our nestedness balance a last time
+	cmpq $0x00, %rcx
+	jg 4b
+	jl 5b
+	# We use %rcx as a scratchpad to calculate the difference
+	# between the earlier and new strings
+	movq %rdx, %rcx
+	subq %r9, %rcx
+	# With that we calculate the new string length
+	subq %rcx, used_buffer(%rip)
+	ret
+
+eat_repeated_spaces:
 	# Setting our spacing counter to zero
 	xorq %rcx, %rcx
 	# Setting an effective character index
@@ -407,160 +417,133 @@ flat_string:
 	# Setting the end of the string address
 	movq %rdi, %rdx
 	addq %r8, %rdx
-	# Setting a flag to check if there are leading space chars
-	xorq %r8, %r8
-	# Setting a counter to check nestedness for multiline comments
-	xorq %r11, %r11
-1:	
-	call is_printable
-	cmpb $0xFF, %al
-	je 3f
-	jne 2f
-2:
-	print_error error_0
-	exit_syscall
-3:
-	# Eat semicolon comments
-	cmpb $0x3B, (%rdi)
-	je 12f
-	# Closing multi-line comments?
-	cmpw $0x3D23, (%rdi)
-	je 14f
-	# Opening multi-line comments?
-	cmpw $0x233D, (%rdi)
-	je 15f
-	# Are we dealing with an open parenthesis?
-	cmpb $0x28
-	je 20f
+	# We place %r8 as a reference to the first position
+	movq %rdi, %r8
+1:
+	# Did we encounter a tab space?
 	cmpb $0x09, (%rdi)
-	je 4f
+	je 2f
+	# Did we encounter a line feed?
 	cmpb $0x0A, (%rdi)
-	je 4f
+	je 2f
+	# Did we encounter a normal space?
 	cmpb $0x20, (%rdi)
+	je 2f
+	jne 5f
+2:
+	# Are we at the start of the string
+	cmpq %rdi, %r8
 	je 4f
-	jne 7f
-4:
-	cmpq $0x00, %r8
-	je 6f
+	# Do we have consecutive spacing characters
 	cmpq $0x00, %rcx
-	je 5f
-	ja 6f
-5:
+	je 3f
+	ja 4f
+3:
+	# We write a space character and we advance
 	movb $0x20, (%r9)
-	incq %rcx
 	incq %r9
-	incq %rdi
-	cmpq %rdi, %rdx
-	ja 1b
-	# Checking for trailing spaces UwUr
-	cmpb $0x20, -1(%r9)
-	je 10f
-	jmp 11f
-6:
+4:
+	# We increment our consecutive spaces counter
 	incq %rcx
-	incq %rdi
-	cmpq %rdi, %rdx
-	ja 1b
-	# Checking for trailing spaces UwUr
-	cmpb $0x20, -1(%r9)
-	je 10f
-	jmp 11f
-7:
-	cmpq $0x00, %r8
-	jne 8f
-	incq %r8
-8:
+	jmp 6f
+5:
+	# We found a normal character UwUr
+	# We use %r10 as scratch to transcribe from %rdi to %r9
 	movb (%rdi), %r10b
 	movb %r10b, (%r9)
-	# Casing normalization
-	cmpb $0x5A, (%r9)
-	ja 9f
-	cmpb $0x41, (%r9)
-	jb 9f
-	addb $0x20, (%r9)
-	
-9:
+	# We reset our spacing character
 	xorq %rcx, %rcx
+	# We advance the effective cursor UwUr
 	incq %r9
+6:
+	# We advance the cursor
 	incq %rdi
+	# We check if we finished the string
 	cmpq %rdi, %rdx
 	ja 1b
 	# Checking for trailing spaces UwUr
 	cmpb $0x20, -1(%r9)
-	je 10f
-	jmp 11f
-10:
+	je 7f
+	jmp 8f
+7:
+	# We decrement our effective character if there was a trailing
+	# character
 	decq %r9
-11:
-	cmpq $0x00, %r11
-	jg 16f
-	jl 17f
+8:
+	# We use %r8 to calculate the difference between starting and
+	# ending strings
 	movq %rdx, %r8
 	subq %r9, %r8
+	# We use that value to set the used buffer
 	subq %r8, used_buffer(%rip)
 	ret
-12:
-	incq %rdi
-	cmpq %rdi, %rdx
-	ja 13f
-	jbe 11b
-13:	
-	cmpb $0x0A, (%rdi)
-	je 4b
-	jne 12b
-14:
-	cmpq $0x00, %r11
-	jg 16f
-	decq %r11
+
+eat_space_next_to_paren:
+	# Setting an effective character index
+	movq %rdi, %r9
+	# Setting the length of the string
+	movq used_buffer(%rip), %r8
+	# Setting the end of the string address
+	movq %rdi, %rdx
+	addq %r8, %rdx
+1:
+	# Did we found a space after to an open paren?
+	cmpw $0x2820, (%rdi)
+	je 2f
+	# Did we found a space before to a close paren?
+	cmpw $0x2029, (%rdi)
+	je 3f
+	jne 6f
+2:
+	# We write the open paren at effective index
+	movb $0x28, (%r9)
+	jmp 4f
+3:
+	# We write the close paren at effective index
+	movb $0x29, (%r9)
+	jmp 4f
+4:
+	# We increase the effective address
+	incq %r9
+	# We increase the cursor skipping the space
 	addq $0x02, %rdi
+5:	
+	# We check if we finished the string
 	cmpq %rdi, %rdx
-	ja 18f
-	jbe 11b
-16:	
-	print_error error_1
-	exit_syscall
-15:	
-	incq %r11
-	addq $0x02, %rdi
-	cmpq %rdi, %rdx
-	ja 18f
-	cmpq $0x00, %r11
-	jg 16b
-	je 11b
-	jl 17f
-17:
-	print_error error_2
-	exit_syscall
-18:
-	call is_printable
-	cmpb $0xFF, %al
-	je 19f
-	jne 2b
-19:
-	cmpq $0x00, %r11
-	je 3b
-	# Closing multi-line comments?
-	cmpw $0x3D23, (%rdi)
-	je 14b
-	# Opening multi-line comments?
-	cmpw $0x233D, (%rdi)
-	je 15b
+	ja 1b
+	jbe 7f
+6:
+	movb (%rdi), %r10b
+	movb %r10b, (%r9)
 	incq %rdi
-	cmpq %rdi, %rdx
-	ja 18b
-	jbe 11b
-20:
-	cmpb $0x09, 1(%rdi)
-	je 21f
-	cmpb $0x0A, 1(%rdi)
-	je 21f
-	cmpb $0x20, 1(%rdi)
-	je 21f
-	jne 7b
-21:
-	movw $0x, (%r9)
+	incq %r9
+	jmp 5b
+7:
+	# We use %r8 to calculate the difference between starting and
+	# ending strings
+	movq %rdx, %r8
+	subq %r9, %r8
+	# We use that value to set the used buffer
+	subq %r8, used_buffer(%rip)
+	ret
+
+	/*I used to have a large string flattener that was shorter
+	in code. But that mess was increasingly hard to fully
+	comprehend. So I broke it into a cummulative larger codebase
+	but with more comprehensible chunks. Sorry*/
 	
+flat_string:
+	movq %rdi, %rsi
+	call eat_semicolon_comments
+	movq %rsi, %rdi
+	call eat_multiline_comments
+	movq %rsi, %rdi
+	call eat_repeated_spaces	
+	movq %rsi, %rdi
+	call eat_space_next_to_paren
+	ret
 	
+/*
 syntactic_analysis:
 	# Setting our parenthesis counter up
 	xorq %rcx, %rcx
