@@ -1,4 +1,4 @@
-o	.macro print_message msg, len
+	.macro print_message msg, len
 	movq $1, %rax	# sys_write
 	movq $1, %rdi	# standard output
 	leaq \msg(%rip), %rsi	# string address
@@ -199,11 +199,8 @@ _start:
 	print_message prompt_signal, prompt_signal_length
 	call ingest
 	leaq input_buffer(%rip), %rdi
-	call flat_string
+	call eat_semicolon_comments
 	print_message input_buffer, used_buffer
-	call flattener_end
-	subq %r12, %r13
-	print_register %r13
 	exit_syscall
 
 ingest:
@@ -268,22 +265,84 @@ eat_semicolon_comments:
 3:
 	# Eat semicolon comments
 	cmpb $0x3B, (%rdi)
-	je 12f
-	jne 7f
-12:
-	incq %rdi
-	cmpq %rdi, %rdx
-	ja 13f
-	jbe 11f
-13:	
-	cmpb $0x0A, (%rdi)
 	je 4f
-	jne 12b
+	# Characters not in a semicolon comment
+	jne 7f
 4:
+	# We found a semicolon
+	# We advance the scanning index a position
 	incq %rdi
+	# We compare the scanning index to the last position
 	cmpq %rdi, %rdx
+	# We are not at the last position
+	ja 5f
+	# We are at the last position
+	jbe 8f
+5:
+	# Do we have non printable characters inside the comment?
+	call is_printable
+	cmpb $0xFF, %al
+	jne 2b
+	# If it's printable. Is it a line feed?
+	cmpb $0x0A, (%rdi)
+	# We found the line feed!
+	je 6f
+	# We didn't found the line feed so we keep searching
+	jne 4b
+6:
+	# The end of the semicolon comment was found
+	# We advance the scanning index a position
+	incq %rdi
+	# We compare the scanning index to the last position
+	cmpq %rdi, %rdx
+	# We are not at the last position. So full turn back
 	ja 1b
-	jbe 11f
+	# We are at the last position
+	jbe 8f
+7:
+	# We have a normal character outside a semicolon comment.
+	# So we use %r10 as scratch to copy into the effective
+	# index %r9
+	movb (%rdi), %r10b
+	movb %r10b, (%r9)
+	incq %r9
+	# We advance the scanning index a position
+	incq %rdi
+	# We compare the scanning index to the last position
+	cmpq %rdi, %rdx
+	# We are not at the last position. So full turn back
+	ja 1b
+	# We are at the last position
+	jmp 8f
+8:
+	# We use %r8 as scratch to calculate the difference
+	# between the effective index and the end of the original
+	# string
+	movq %rdx, %r8
+	subq %r9, %r8
+	# We substract that difference to update the new end of
+	# the string
+	subq %r8, used_buffer(%rip)
+	ret
+
+eat_multiline_comments:
+	# Setting an effective character index
+	movq %rdi, %r9
+	# Setting the length of the string
+	movq used_buffer(%rip), %r8
+	# Setting the end of the string address
+	movq %rdi, %rdx
+	addq %r8, %rdx
+	# Setting a nestedness counter for multiline comments
+	xorq %r8, %r8
+3:
+	# Closing multi-line comments?
+	cmpw $0x3D23, (%rdi)
+	je 14f
+	# Opening multi-line comments?
+	cmpw $0x233D, (%rdi)
+	je 15f
+	jne 7f
 7:
 	movb (%rdi), %r10b
 	movb %r10b, (%r9)
@@ -291,13 +350,53 @@ eat_semicolon_comments:
 	incq %rdi
 	cmpq %rdi, %rdx
 	ja 1b
-	jmp 11f
+	jbe 11f
 11:
+	cmpq $0x00, %r8
+	jg 16f
+	jl 17f
 	movq %rdx, %r8
 	subq %r9, %r8
 	subq %r8, used_buffer(%rip)
 	ret
-
+14:
+	cmpq $0x00, %r8
+	jg 16f
+	decq %r8
+	addq $0x02, %rdi
+	cmpq %rdi, %rdx
+	ja 18f
+	jbe 11b
+16:	
+	print_error error_1
+	exit_syscall
+15:	
+	incq %r8
+	addq $0x02, %rdi
+	cmpq %rdi, %rdx
+	ja 18f
+	cmpq $0x00, %r8
+	jg 16b
+	je 11b
+	jl 17f
+17:
+	print_error error_2
+	exit_syscall
+18:
+	cmpq $0x00, %r8
+	je 3b
+	# Closing multi-line comments?
+	cmpw $0x3D23, (%rdi)
+	je 14b
+	# Opening multi-line comments?
+	cmpw $0x233D, (%rdi)
+	je 15b
+	incq %rdi
+	cmpq %rdi, %rdx
+	ja 18b
+	jbe 11b
+	
+/*
 flat_string:
 	# Setting our spacing counter to zero
 	xorq %rcx, %rcx
@@ -472,3 +571,4 @@ syntactic_analysis:
 	# Setting the end of the string address
 	movq %rdi, %rdx
 	addq %r8, %rdx
+*/
