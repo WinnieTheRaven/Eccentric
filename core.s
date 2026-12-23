@@ -326,6 +326,7 @@ eat_multiline_comments:
 	xorq %rcx, %rcx
 	# Is the string even there?
 	cmpq %rdi, end_of_buffer(%rip)
+	je 9f
 1:
 	# Closing multi-line comments?
 	cmpw $0x233D, (%rdi)
@@ -387,6 +388,7 @@ eat_multiline_comments:
 	# We check if we arrived to the end of the string
 	cmpq %rdi, end_of_buffer(%rip)
 	ja 1b
+	jbe 10f
 9:
 	print_error error_3
 	exit_syscall
@@ -407,8 +409,8 @@ eat_repeated_spaces:
 	movq %rdi, %r8
 	# Is the string even there?
 	cmpq %rdi, end_of_buffer(%rip)
-1:
 	je 8f
+1:
 	# Did we encounter a tab space?
 	cmpb $0x09, (%rdi)
 	je 2f
@@ -458,6 +460,7 @@ eat_repeated_spaces:
 	# We decrement our effective character if there was a trailing
 	# character
 	decq %r9
+	jmp 9f
 8:	
 	print_error error_3
 	exit_syscall
@@ -468,6 +471,9 @@ eat_repeated_spaces:
 eat_space_next_to_paren:
 	# Setting an effective character index
 	movq %rdi, %r9
+	# Is the string even there?
+	cmpq %rdi, end_of_buffer(%rip)
+	je 7f
 1:
 	# Did we found a space after to an open paren?
 	cmpw $0x2028, (%rdi)
@@ -493,7 +499,7 @@ eat_space_next_to_paren:
 	# We check if we finished the string
 	cmpq %rdi, end_of_buffer(%rip)
 	ja 1b
-	jbe 7f
+	jbe 8f
 6:
 	# Use %r10 as a helper to move from (%rdi) to (%r9)
 	movb (%rdi), %r10b
@@ -504,9 +510,10 @@ eat_space_next_to_paren:
 	incq %r9
 	jmp 5b
 7:
-	# We use %r8 to calculate the difference between starting and
-	# ending strings
-	movq %rdx, end_of_buffer(%rip)
+	print_error error_3
+	exit_syscall
+8:
+	movq %r9, end_of_buffer(%rip)
 	ret
 
 	/*I used to have a large string flattener that was shorter
@@ -521,7 +528,6 @@ flat_string:
 	call eat_multiline_comments
 	movq %rsi, %rdi
 	call eat_repeated_spaces
-	/*
 	movq %rsi, %rdi
-	call eat_space_next_to_paren*/
+	call eat_space_next_to_paren
 	ret
