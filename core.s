@@ -6,6 +6,15 @@
 	syscall
 	.endm
 
+	.macro print_input_buffer
+	movq $1, %rax	# sys_write
+	movq $1, %rdi	# standard output
+	leaq input_buffer(%rip), %rsi	# string address
+	movq end_of_buffer(%rip), %rdx
+	subq %rsi, %rdx
+	syscall
+	.endm
+
 	.macro print_register reg
 	movq \reg, reg_to_print(%rip)	# saving reg value
 	movq $1, %rax	# sys_write
@@ -183,7 +192,7 @@ error_2:
 
 error_3:
 	.quad error
-	.quad
+	.quad 0x5E
 	.ascii "READ ERROR!: Anon!. It seems that the source is\n"
 	.ascii "equivalent to an empty string\n"
 
@@ -191,11 +200,11 @@ error_3:
 	.balign 8
 input_buffer:	.zero 0x1000
 	.balign 8
-used_buffer:	.zero 0x08
-	.balign 8
 reg_to_print:	.zero 0x10
 
 	.section .data
+	.balign 8
+end_of_buffer:	.quad input_buffer
 	
 	.section .text
 	.globl _start
@@ -206,7 +215,7 @@ _start:
 	call ingest
 	leaq input_buffer(%rip), %rdi
 	call flat_string
-	print_message input_buffer, used_buffer
+	print_input_buffer
 	exit_syscall
 
 ingest:
@@ -221,9 +230,9 @@ ingest:
 	jbe 1b
 	# At this point rax holds the length of the string read
 	# So we write that length to the used_buffer variable
-	movq %rax, used_buffer(%rip)
+	addq %rax, end_of_buffer(%rip)
 	# We ignore the line feed character
-	decq used_buffer(%rip)
+	decq end_of_buffer(%rip)
 	ret
 
 is_printable:
@@ -255,11 +264,6 @@ is_printable:
 eat_semicolon_comments:
 	# Setting an effective character index
 	movq %rdi, %r9
-	# Setting the length of the string
-	movq used_buffer(%rip), %r8
-	# Setting the end of the string address
-	movq %rdi, %rdx
-	addq %r8, %rdx
 1:	
 	call is_printable
 	cmpb $0xFF, %al
@@ -279,7 +283,7 @@ eat_semicolon_comments:
 	# We advance the scanning index a position
 	incq %rdi
 	# We compare the scanning index to the last position
-	cmpq %rdi, %rdx
+	cmpq %rdi, end_of_buffer(%rip)
 	# We are not at the last position
 	ja 5f
 	# We are at the last position
@@ -306,38 +310,28 @@ eat_semicolon_comments:
 	# We advance the scanning index a position
 	incq %rdi
 	# We compare the scanning index to the last position
-	cmpq %rdi, %rdx
+	cmpq %rdi, end_of_buffer(%rip)
 	# We are not at the last position. So full turn back
 	ja 1b
 	# We are at the last position
 	jmp 8f
 8:
-	# We use %r8 as scratch to calculate the difference
-	# between the effective index and the end of the original
-	# string
-	movq %rdx, %r8
-	subq %r9, %r8
-	# We substract that difference to update the new end of
-	# the string
-	subq %r8, used_buffer(%rip)
+	movq %r9, end_of_buffer(%rip)
 	ret
 
 eat_multiline_comments:
 	# Setting an effective character index
 	movq %rdi, %r9
-	# Setting the length of the string
-	movq used_buffer(%rip), %r8
-	# Setting the end of the string address
-	movq %rdi, %rdx
-	addq %r8, %rdx
 	# Setting a nestedness counter for multiline comments
 	xorq %rcx, %rcx
+	# Is the string even there?
+	cmpq %rdi, end_of_buffer(%rip)
 1:
 	# Closing multi-line comments?
-	cmpw $0x3D23, (%rdi)
+	cmpw $0x233D, (%rdi)
 	je 2f
 	# Opening multi-line comments?
-	cmpw $0x233D, (%rdi)
+	cmpw $0x3D23, (%rdi)
 	je 3f
 	# Regular character outside a multiline comment
 	jne 8f
@@ -350,37 +344,37 @@ eat_multiline_comments:
 	incq %rcx
 	jmp 6f
 4:	
-	print_error error_1
+	print_error error_2
 	exit_syscall
 5:
-	print_error error_2
+	print_error error_1
 	exit_syscall
 6:
 	# We advance our cursor 2 positions
 	addq $0x02, %rdi
 	# We check if we finished the string
-	cmpq %rdi, %rdx
-	jbe 9f
+	cmpq %rdi, end_of_buffer(%rip)
+	jbe 10f
 	# If not we check the nestedness balance
 	cmpq $0x00, %rcx
-	jl 7f
-	jg 4b
+	jl 5b
 7:
 	# We check the nestedness balance
 	cmpq $0x00, %rcx
 	je 1b
+	jl 5b
 	# Closing multi-line comments?
-	cmpw $0x3D23, (%rdi)
+	cmpw $0x233D, (%rdi)
 	je 2b
 	# Opening multi-line comments?
-	cmpw $0x233D, (%rdi)
+	cmpw $0x3D23, (%rdi)
 	je 3b
 	# We advance the cursor a position
 	incq %rdi
 	# We check if we finished the string
-	cmpq %rdi, %rdx
+	cmpq %rdi, end_of_buffer(%rip)
 	ja 7b
-	jbe 9f
+	jbe 10f
 8:
 	# We use %r10 as a scratch register to move transcribe between
 	# indices
@@ -391,20 +385,17 @@ eat_multiline_comments:
 	# We advance the cursor
 	incq %rdi
 	# We check if we arrived to the end of the string
-	cmpq %rdi, %rdx
+	cmpq %rdi, end_of_buffer(%rip)
 	ja 1b
-	jbe 9f
 9:
+	print_error error_3
+	exit_syscall
+10:
 	# We check our nestedness balance a last time
 	cmpq $0x00, %rcx
-	jg 4b
 	jl 5b
-	# We use %rcx as a scratchpad to calculate the difference
-	# between the earlier and new strings
-	movq %rdx, %rcx
-	subq %r9, %rcx
-	# With that we calculate the new string length
-	subq %rcx, used_buffer(%rip)
+	jg 4b
+	movq %r9, end_of_buffer(%rip)
 	ret
 
 eat_repeated_spaces:
@@ -412,14 +403,12 @@ eat_repeated_spaces:
 	xorq %rcx, %rcx
 	# Setting an effective character index
 	movq %rdi, %r9
-	# Setting the length of the string
-	movq used_buffer(%rip), %r8
-	# Setting the end of the string address
-	movq %rdi, %rdx
-	addq %r8, %rdx
 	# We place %r8 as a reference to the first position
 	movq %rdi, %r8
+	# Is the string even there?
+	cmpq %rdi, end_of_buffer(%rip)
 1:
+	je 8f
 	# Did we encounter a tab space?
 	cmpb $0x09, (%rdi)
 	je 2f
@@ -459,33 +448,26 @@ eat_repeated_spaces:
 	# We advance the cursor
 	incq %rdi
 	# We check if we finished the string
-	cmpq %rdi, %rdx
+	cmpq %rdi, end_of_buffer(%rip)
 	ja 1b
 	# Checking for trailing spaces UwUr
 	cmpb $0x20, -1(%r9)
 	je 7f
-	jmp 8f
+	jmp 9f
 7:
 	# We decrement our effective character if there was a trailing
 	# character
 	decq %r9
-8:
-	# We use %r8 to calculate the difference between starting and
-	# ending strings
-	movq %rdx, %r8
-	subq %r9, %r8
-	# We use that value to set the used buffer
-	subq %r8, used_buffer(%rip)
+8:	
+	print_error error_3
+	exit_syscall
+9:
+	movq %r9, end_of_buffer(%rip)
 	ret
 
 eat_space_next_to_paren:
 	# Setting an effective character index
 	movq %rdi, %r9
-	# Setting the length of the string
-	movq used_buffer(%rip), %r8
-	# Setting the end of the string address
-	movq %rdi, %rdx
-	addq %r8, %rdx
 1:
 	# Did we found a space after to an open paren?
 	cmpw $0x2028, (%rdi)
@@ -509,7 +491,7 @@ eat_space_next_to_paren:
 	addq $0x02, %rdi
 5:	
 	# We check if we finished the string
-	cmpq %rdi, %rdx
+	cmpq %rdi, end_of_buffer(%rip)
 	ja 1b
 	jbe 7f
 6:
@@ -524,10 +506,7 @@ eat_space_next_to_paren:
 7:
 	# We use %r8 to calculate the difference between starting and
 	# ending strings
-	movq %rdx, %r8
-	subq %r9, %r8
-	# We use that value to set the used buffer
-	subq %r8, used_buffer(%rip)
+	movq %rdx, end_of_buffer(%rip)
 	ret
 
 	/*I used to have a large string flattener that was shorter
@@ -541,7 +520,8 @@ flat_string:
 	movq %rsi, %rdi
 	call eat_multiline_comments
 	movq %rsi, %rdi
-	call eat_repeated_spaces	
+	call eat_repeated_spaces
+	/*
 	movq %rsi, %rdi
-	call eat_space_next_to_paren
+	call eat_space_next_to_paren*/
 	ret
