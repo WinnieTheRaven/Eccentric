@@ -481,6 +481,12 @@ eat_space_next_to_paren:
 	# Did we found a space before to a close paren?
 	cmpw $0x2920, (%rdi)
 	je 3f
+	# Did we found a space after to an close paren?
+	cmpw $0x2029, (%rdi)
+	je 3f
+	# Did we found a space before to an open paren?
+	cmpw $0x2820, (%rdi)
+	je 2f
 	jne 6f
 2:
 	# We write the open paren at effective index
