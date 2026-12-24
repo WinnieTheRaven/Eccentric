@@ -1,0 +1,25 @@
+#include <stdlib.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
+#include <runtime_definitions.h>
+
+/*Since I'm not a C expert I must keep this note
+ uint8_t: unsigned byte
+int8_t: signed byte*/
+
+const char *welcome_message =
+    "Hi, Anon!. This is the Eccentric-Winter compiler.\nA "
+    "compiler for the Eccentric programming language.\nI "
+    "hope that you find this system interesting and "
+    "someday useful.\nThe Eccentric-Winter compiler is "
+    "free software under the GPL 3 licence.\nEnjoy! UwUr."
+    "\nEccentric\n       	__\n      ¨¨)°\\\n     ./~~\\"
+    "\\~~\\.\n     _///||\\\\\\_\n    //¨¨/¨/¨¨¨\\\\\n    "
+    "---(`(`----- ::WVJ\nHacking with me, anon?.\n\n\n\n";
+
+const char *prompt_signal = "UwUr->";
+const size_t input_buffer_length = 0x1000;
+static char input_buffer[input_buffer_length] = {0};
+static char *end_of_input = input_buffer;
