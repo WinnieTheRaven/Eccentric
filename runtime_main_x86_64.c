@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <runtime_definitions.h>
+#include <stdbool.h>
 
 /*Since I'm not a C expert I must keep this note
  uint8_t: unsigned byte
@@ -23,3 +24,11 @@ const char *prompt_signal = "UwUr->";
 const size_t input_buffer_length = 0x1000;
 static char input_buffer[input_buffer_length] = {0};
 static char *end_of_input = input_buffer;
+
+extern bool is_printable(char *l) {
+  if (*l == 0x09 || *l == 0x0A || *l >= 0x20 || *l <= 0x7E) {
+    return true;
+  } else {
+    return false;
+  }
+};
