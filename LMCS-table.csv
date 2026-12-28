@@ -28,7 +28,7 @@ BIN,OCT,DEC,HEX,LISP,NAME
 #b00011010,#o032,#d026,#x1A,,not-equals
 #b00011011,#o033,#d027,#x1B,,lozenge
 #b00011100,#o034,#d028,#x1C,,less-or-equal
-#b00011101,#o035,#d029,#x1D,,grater-or-equal
+#b00011101,#o035,#d029,#x1D,,greater-or-equal
 #b00011110,#o036,#d030,#x1E,,equivalence
 #b00011111,#o037,#d031,#x1F,,or
 #b00100000,#o040,#d032,#x20,,space
