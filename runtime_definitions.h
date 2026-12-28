@@ -1,13 +1,21 @@
-/*typedef struct {
-  const char *TypeName;
-  const size_t TypeSize;
-  const LispType* (*TypeFunction)(LispType);
-} LispType;
-
 typedef struct {
-  const LispType *ErrorType;
+  const LispTypeDescriptor *ParentType;
+  const size_t TypeSelfSize;
+  const char *TypeNameStart;
+  const char *TypeNameEnd;
+ } LispTypeDescriptor
+  
+typedef struct {
+  const LispTypeDescriptor *ErrorType;
   const size_t ErrorSize;
   const int severity;
-  const char Kaomoji[10];
-  const char *ErrorMessage;
-  } LispError;*/
+  const char *KaomojiStart;
+  const char *KaomojiEnd;
+  const char *ErrorMessageStart;
+  const char *ErrorMessageEnd;
+} LispError;
+
+LispTypeDescriptor
+
+LispTypeDescriptor LispErrorDescriptor = {
+};

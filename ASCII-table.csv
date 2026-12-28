@@ -31,7 +31,7 @@ BIN,OCT,DEC,HEX,LISP,NAME
 #b00011101,#o035,#d029,#x1D,"#\^]",group-separator
 #b00011110,#o036,#d030,#x1E,"#\^^",record-separator
 #b00011111,#o037,#d031,#x1F,"#\^_",unit-separator
-#b00100000,#o040,#d032,#x20,"#\sp",space
+#b00100000,#o040,#d032,#x20,"#\^*",space
 #b00100001,#o041,#d033,#x21,"#\=!",exclamation-mark
 #b00100010,#o042,#d034,#x22,"#\=""",double-quote-mark
 #b00100011,#o043,#d035,#x23,"#\=#",hash-sign

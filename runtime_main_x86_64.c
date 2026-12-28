@@ -32,3 +32,39 @@ extern bool is_printable(char *l) {
     return false;
   }
 };
+
+extern char* eat_semicolon_comments(char *s, char *e) {
+  char *i = *s;
+  int f = 0;
+  while (s <= e) {
+    if (is_printable(char *s) == true) {
+      if (*s == ';') {
+	while (*s != 0x0A && s <= e) {
+	  s++;
+	}
+      } else {
+	if (*s != '\"') {
+	  f = 1;
+	  while (*s != '\"' && *(s - 1) != '\\' && s <= e) {
+	    if (*s != '\"' && *(s - 1) != '\\') {
+	      f = 0;
+	    }
+	    *i = *s;
+	    i++;
+	    s++;
+	  }
+	} else {
+	  *i = *s;
+	  i++;
+	  s++;
+	}
+      }
+    } else {
+    }
+  }
+  if (f == 0) {
+    return i;
+  } else {
+    
+  }
+};
