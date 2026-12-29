@@ -15,6 +15,26 @@ typedef struct {
   const char *ErrorMessageEnd;
 } LispError;
 
-LispTypeDescriptor LispStringDescriptor= {};
+LispTypeDescriptor LispByteChainDescriptor = {
+  LispByteChainDescriptor,
+  sizeof(size_t) +
+  sizeof(LispTypeDescriptor*) +
+  2 * sizeof(char*) +
+  (size_t) (LispStringDescriptor->TypeNameEnd -
+	    LispStringDescriptor->TypeNameStart),
+  "byte-chain",
+  (LispStringDescriptor->TypeNameStart)+10
+};
+
+LispTypeDescriptor LispStringDescriptor = {
+  LispByteChainDescriptor,
+  sizeof(size_t) +
+  sizeof(LispTypeDescriptor*) +
+  2 * sizeof(char*) +
+  (size_t) (LispStringDescriptor->TypeNameEnd -
+	    LispStringDescriptor->TypeNameStart),
+  "string",
+  (LispStringDescriptor->TypeNameStart)+6
+};
 
 LispTypeDescriptor LispErrorDescriptor = {};
