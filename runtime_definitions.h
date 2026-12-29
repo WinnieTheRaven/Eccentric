@@ -1,9 +1,9 @@
 typedef struct {
-  const LispTypeDescriptor *ParentType;
+  const struct LispTypeDescriptor *ParentType;
   const size_t TypeSelfSize;
   const char *TypeNameStart;
   const char *TypeNameEnd;
- } LispTypeDescriptor
+} LispTypeDescriptor;
   
 typedef struct {
   const LispTypeDescriptor *ErrorType;
@@ -15,7 +15,6 @@ typedef struct {
   const char *ErrorMessageEnd;
 } LispError;
 
-LispTypeDescriptor
+LispTypeDescriptor LispStringDescriptor= {};
 
-LispTypeDescriptor LispErrorDescriptor = {
-};
+LispTypeDescriptor LispErrorDescriptor = {};
