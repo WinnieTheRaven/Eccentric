@@ -1,9 +1,3 @@
-;;; this is where the IR will live. It should absorb the ISA of
-;;; a CPU and: translate states; define defective states;
-;;; define errors and their danger levels;
-;;; sequence states and allow live interaction with it.
-;;; I try to think of it as a more alive version of an agnostic driver
-
 ;;; # Here I layout my assumptions and conventions:
 ;;;   ## about word size and size conventions:
 ;;;      CPU's are for me 64 bits.
@@ -18,28 +12,15 @@
 ;;;      gi/g => gigantormous => 256 bits : 32 bytes
 ;;;      mo/m => monstrous => 512 bits : 64 bytes
 ;;;      ri/r => ridiculous => 1024 bits : 128 bytes.
-;;;   ## registers as structures:
-;;;      1. Since architectures only agree on having direct access the lower
-;;;      32 bit part of a register. Then access to their subdivisions
-;;;      must then be seen as actions on the registers.
-;;;      2. Architectures seem to agree that there are "special" registers
-;;;      so structs must capture their use cases "jobs"
-;;;   ## job conventions:
-;;;      0 => general purpose
-;;;      1 => floating point or SIMD stuff
-;;;      2 => instruction pointer
-;;;      3 => instruction holder
-;;;      4 => flaging/signaling
 
 ;;; I should also try to imagine the primitive data types
 ;;; I need to start parsing and making sure that only valid values get
 ;;; into the repl/compiler.
 ;;; Let's first start to imagine the raw bytes. In my opinion bytes
 ;;; should be only parsed in hexadecimal.
-;;; You always write in big endian but:
-;;; >prefix means you store in big endian
-;;; <prefix means you store in little endian
-;;; so: >1rAB means this is a raw byte stored
+;;; You always stotr as you write:
+;;; so: #x1rAB means this is an AB raw byte stored in an 1 byte cell
+;;; so: #x8rAB means this is an AB raw byte stored in an 8 byte cell
 ;;; All numbers should start with a # character
 ;;; followed by a letter that indicates the base:
 ;;; b for binary
@@ -49,9 +30,18 @@
 ;;; followed by the size prefix and then by the number type
 ;;; so: #o8n277 is 191 natural in octal stored in 8 bytes
 ;;; so: #x4z20 is 32 integer in hexadecimal stored in 4 bytes
-
-(strdef (bireg . 'make-bireg)
-  "This is the structure appended onto the general register concept"
-  ((hunat . id) 0)
-  ((tinat . job) 0)
-  ((binat . value) 0))
+;;; The prefixes mentioned before (eg. ri for ridiculous) are only
+;;; displayed in REPL descriptions.
+;;; About characters. They're currently only supported as 1 byte cells
+;;; Current character sets that are in my mind are:
+;;; ASCII
+;;; Genera Lisp Machine character set (LMCS)
+;;; I want to fuse in the near future ASCII, LMCS and PETSCII.
+;;; if a character is printable (and not a space type) it is
+;;; written as \=A, other-wise you can use the character table and use
+;;; the caret variant notation. Example. Null character as \^@. ie:
+;;; formula for printable non space characters: \=character.
+;;; otherwise \^charcode. You can also use \xHexcode to get a
+;;; char by hexcode. This is without caring if the character is standalone
+;;; or within a string.
+;;; Strings are as booring as ever. "stuff \xAB ;)".
