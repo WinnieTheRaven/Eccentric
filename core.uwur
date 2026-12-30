@@ -10,14 +10,14 @@
 ;;;      "ti" or "t" stands for tiny so if you read tinat is a
 ;;;      tiny natural number
 ;;;      (or what you would classically call an unint8).
-;;;      ti/t => tiny => 8 bits
-;;;      li/l => little => 16 bits
-;;;      co/c => common => 32 bits
-;;;      bi/b => biggie => 64 bits
-;;;      hu/h => humongous => 128 bits
-;;;      gi/g => gigantormous => 256 bits
-;;;      mo/m => monstrous => 512 bits
-;;;      ri/r => ridiculous => 1024 bits.
+;;;      ti/t => tiny => 8 bits/1 byte
+;;;      li/l => little => 16 bits : 2 bytes
+;;;      co/c => common => 32 bits : 4 bytes
+;;;      bi/b => biggie => 64 bits : 8 bytes
+;;;      hu/h => humongous => 128 bits : 16 bytes
+;;;      gi/g => gigantormous => 256 bits : 32 bytes
+;;;      mo/m => monstrous => 512 bits : 64 bytes
+;;;      ri/r => ridiculous => 1024 bits : 128 bytes.
 ;;;   ## registers as structures:
 ;;;      1. Since architectures only agree on having direct access the lower
 ;;;      32 bit part of a register. Then access to their subdivisions
@@ -30,6 +30,25 @@
 ;;;      2 => instruction pointer
 ;;;      3 => instruction holder
 ;;;      4 => flaging/signaling
+
+;;; I should also try to imagine the primitive data types
+;;; I need to start parsing and making sure that only valid values get
+;;; into the repl/compiler.
+;;; Let's first start to imagine the raw bytes. In my opinion bytes
+;;; should be only parsed in hexadecimal.
+;;; You always write in big endian but:
+;;; >prefix means you store in big endian
+;;; <prefix means you store in little endian
+;;; so: >1rAB means this is a raw byte stored
+;;; All numbers should start with a # character
+;;; followed by a letter that indicates the base:
+;;; b for binary
+;;; o for octal
+;;; d for decimal
+;;; x for hexadecimal
+;;; followed by the size prefix and then by the number type
+;;; so: #o8n277 is 191 natural in octal stored in 8 bytes
+;;; so: #x4z20 is 32 integer in hexadecimal stored in 4 bytes
 
 (strdef (bireg . 'make-bireg)
   "This is the structure appended onto the general register concept"
