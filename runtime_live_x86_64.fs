@@ -1,4 +1,4 @@
-: welcome_message ( This just prints the welcome message UwUr )
+: welcome-message ( This just prints the welcome message UwUr )
     .\" Hi, Anon!. This is the Eccentric-Winter compiler.\n"
     .\" A compiler for the Eccentric programming language.\n"
     .\" I hope that you find this system interesting and\n"
@@ -15,7 +15,7 @@
     .\"   ---(`(`----- ::WVJ\n"
     .\" Hacking with me, anon?.\n\n\n\n" ;
 
-: prompt_signal ." UwUr->" ;
+: prompt-signal ." UwUr->" ;
 
 variable input-buffer
 input-buffer $1000 cells allot
@@ -26,14 +26,31 @@ input-buffer $1000 + end-of-buffer !
 variable end-of-input
 input-buffer end-of-input !
 
-: printable_character?
-  dup 0x20 0x7E within
+: printable-character?
+  dup $20 $7E within
   swap
-  dup 0x09 =
-  swap 0x0A =
+  dup $09 =
+  swap $0A =
   or or ;
 
 : ingest
-  begin
-    key dup 0x0A = swap drop
+   begin
+      key dup printable-character?
+      swap dup $0A =
+      swap -rot
+      if
+	  if
+	      print_error
+	  else
+	      end-of-input x@ end-of-buffer x@ <=
+	      if
+		  overflow-error
+	      else
+		  end-of-input x@ c!
+		  1 end-of input +!
+	      then
+	  then
+      else
+	  swap drop
+      then
   until ;
