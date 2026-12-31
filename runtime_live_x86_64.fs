@@ -17,4 +17,19 @@
 
 : prompt_signal ." UwUr->" ;
 
-: printable_character? ;
+: printable_character? ( char printable? )
+    0x09 swap 0x0A swap 0x20 swap 0x7E swap ( x -- tab lf sp tilde x )
+    dup rot ( tab lf sp tilde x -- tab lf sp x x tilde )
+    <= ( tab lf sp x x tilde -- tab lf sp x bool )
+    -rot ( tab lf sp x bool -- tab lf bool sp x )
+    dup rot ( tab lf bool sp x -- tab lf bool x x sp )
+    >= ( tab lf bool x x sp -- tab lf bool x bool )
+    rot ( tab lf bool x bool -- tab lf x bool bool )
+    and ( tab lf x bool bool -- tab lf x bool )
+    -rot dup -rot ( tab lf x bool -- tab bool x lf x )
+    = ( tab bool x lf x  -- tab bool x bool )
+    rot  ( tab bool x bool -- tab x bool bool )
+    or ( tab x bool bool -- tab x bool )
+    -rot ( tab x bool -- bool tab x )
+    = ( bool tab x -- bool bool )
+    or ( bool bool -- bool) ;
